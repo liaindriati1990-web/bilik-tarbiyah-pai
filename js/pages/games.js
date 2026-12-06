@@ -127,6 +127,15 @@ window.BTD_PAGES.games = function renderGames(container, routeParams = {}) {
     return 'el-quran';
   }
 
+  function getElemenBadgeMeta(elemen) {
+    const cls = getElemenCardClass(elemen);
+    if (cls === 'el-quran') return { cls, icon: '📖', shortLabel: "Al-Qur'an" };
+    if (cls === 'el-akidah') return { cls, icon: '✨', shortLabel: 'Akidah' };
+    if (cls === 'el-akhlak') return { cls, icon: '💎', shortLabel: 'Akhlak' };
+    if (cls === 'el-fikih') return { cls, icon: '⚖️', shortLabel: 'Fikih' };
+    return { cls: 'el-spi', icon: '🕌', shortLabel: 'SPI' };
+  }
+
   function countGameChallengesForMateri(mat) {
     if (!mat) return 0;
     const rawItems = typeof api.getArenaGameItemsList === 'function'
@@ -274,6 +283,9 @@ window.BTD_PAGES.games = function renderGames(container, routeParams = {}) {
 
   const state = {
     hubSection: initialHubSection, // 'X' | 'XI' | 'XII' | 'umum' | 'duel'
+    hubSmtFilter: 'Semua', // 'Semua' | '1' | '2'
+    hubAccOpen: { 1: true, 2: false },
+    hubSelectedMateriId: '',
     selectedMateriId: requestedMateriObj ? requestedMateriObj.id : '',
     activeGame: initialActiveGame, // 'hub' | active ArenaGames id
     jenjangFilter: requestedMateriObj
@@ -1077,76 +1089,195 @@ window.BTD_PAGES.games = function renderGames(container, routeParams = {}) {
         .filter((m) => m.jenjang === activeSec)
         .sort((a, b) => Number(a.bab || 0) - Number(b.bab || 0));
 
-      const gameLabelMap = {};
+      const gameObjMap = {};
       gamesList.forEach((g) => {
-        gameLabelMap[g.id] = `${g.icon || '🎮'} ${g.title}`;
+        gameObjMap[g.id] = g;
       });
       const customClassGames = gamesList.filter(
         (g) => !['tajwid', 'akhlak', 'fikih', 'faraid', 'battle'].includes(g.id) &&
           (g.jenjangTarget === activeSec || g.jenjangTarget === 'Semua')
       );
 
-      sectionContent = `
-        <div class="callout" style="margin-bottom:16px;background:#fff;">
-          <strong>📂 Daftar Game Per Materi — Kelas ${escapeHtml(activeSec)} (${classMateri.length} Bab Aktif / 2 Semester)</strong>
-          <div style="font-size:13.2px;color:var(--slate-600);margin-top:2px;">
-            Pilih salah satu Bab Kurikulum Merdeka (Semester 1 &amp; Semester 2) di bawah ini untuk langsung memainkan game latihan sesuai topik pembelajaran hari ini.
-          </div>
-        </div>
-        ${customClassGames.length ? `
-          <div class="grid grid-3" style="margin-bottom:16px;">
-            ${customClassGames.map((cg) => `
-              <div class="card card-hover ${escapeHtml(cg.tone || 'tone-emerald')}" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
-                <div>
-                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
-                    <span class="tag ${escapeHtml(cg.tagCls || 'tag-emerald')}">${escapeHtml(cg.elemen || 'Game Tambahan')}</span>
-                    <span class="tag tag-slate">${escapeHtml(cg.jenjangBadge || `Kelas ${activeSec}`)}</span>
-                  </div>
-                  <h3 style="margin:0 0 4px;font-size:16.5px;">${escapeHtml(cg.icon || '🎮')} ${escapeHtml(cg.title)}</h3>
-                  <p style="margin:0;font-size:13px;color:var(--slate-700);">${escapeHtml(cg.shortDesc || '')}</p>
-                </div>
-                <button type="button" class="btn btn-primary btn-sm" data-open-game="${escapeHtml(cg.id)}">Mainkan →</button>
-              </div>
-            `).join('')}
-          </div>
-        ` : ''}
-        <div class="grid grid-3">
-          ${classMateri.map((m) => {
+      const getSmtNum = (m) => (String(m.semester || (Number(m.bab) <= 5 ? '1' : '2')) === '2' ? '2' : '1');
+      const smt1Materi = classMateri.filter((m) => getSmtNum(m) === '1');
+      const smt2Materi = classMateri.filter((m) => getSmtNum(m) === '2');
+
+      const selectedBabObj = state.hubSelectedMateriId
+        ? classMateri.find((m) => String(m.id) === String(state.hubSelectedMateriId))
+        : null;
+
+      let displayedMateri = classMateri;
+      if (selectedBabObj) {
+        displayedMateri = [selectedBabObj];
+      } else if (state.hubSmtFilter === '1') {
+        displayedMateri = smt1Materi;
+      } else if (state.hubSmtFilter === '2') {
+        displayedMateri = smt2Materi;
+      }
+
+      const renderAccBabBtn = (m) => {
+        const meta = getElemenBadgeMeta(m.elemen);
+        const isSel = selectedBabObj && String(selectedBabObj.id) === String(m.id);
+        return `
+          <button type="button" class="game-bab-list-btn ${isSel ? 'active' : ''}" data-hub-bab="${escapeHtml(m.id)}">
+            <span class="game-bab-num ${meta.cls}">${escapeHtml(String(m.bab))}</span>
+            <span class="game-bab-list-title">Bab ${escapeHtml(String(m.bab))} • ${escapeHtml(m.judul)}</span>
+          </button>
+        `;
+      };
+
+      const renderBabCard = (m) => {
         const availGames = getGamesForMateri(m);
         const primaryGame = availGames[0] || 'battle';
-        const smtStr = String(m.semester || (Number(m.bab) <= 5 ? '1' : '2')) === '2' ? 'Smt 2' : 'Smt 1';
-        const elCls = getElemenCardClass(m.elemen);
+        const smtNum = getSmtNum(m);
+        const meta = getElemenBadgeMeta(m.elemen);
         const challengeTotal = countGameChallengesForMateri(m);
+        const hasBattleSide = availGames.includes('battle') && primaryGame !== 'battle';
         return `
-              <div class="card card-hover game-bab-card ${elCls}">
-                <div>
-                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
-                    <span class="tag tag-emerald">Kelas ${escapeHtml(m.jenjang)} • Bab ${escapeHtml(String(m.bab))} (${escapeHtml(smtStr)})</span>
-                    <span class="tag tag-gold">${escapeHtml(m.elemen || 'PAI')}</span>
-                  </div>
-                  <h3 style="margin:0 0 6px;font-size:16px;">${escapeHtml(m.judul)}</h3>
-                  <p style="margin:0 0 10px;font-size:13px;color:var(--slate-700);line-height:1.45;">${escapeHtml(m.ringkasan || '')}</p>
-                  <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;">
-                    <span class="tag tag-sky" style="font-size:11px;">🎯 ${challengeTotal} Tantangan Game</span>
-                    ${availGames.map((gid) => `<span class="tag tag-slate" style="font-size:11px;">${escapeHtml(gameLabelMap[gid] || gid)}</span>`).join('')}
-                  </div>
-                </div>
-                <div style="padding-top:8px;border-top:1px solid rgba(15,23,42,0.08);display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                  <a href="#materi?id=${encodeURIComponent(m.id)}" class="btn btn-outline btn-sm">📖 Modul</a>
-                  <button type="button" class="btn btn-primary btn-sm" data-open-materi-game="${escapeHtml(m.id)}" data-target-game="${escapeHtml(primaryGame)}">🎮 Mainkan Bab ${escapeHtml(String(m.bab))} →</button>
-                </div>
+          <div class="game-bab-card ${meta.cls}">
+            <div>
+              <div class="game-bab-card-top">
+                <span class="game-bab-pill ${meta.cls}">Bab ${escapeHtml(String(m.bab))} • Smt ${smtNum}</span>
+                <span class="game-bab-el-badge">${meta.icon} ${escapeHtml(meta.shortLabel)}</span>
               </div>
-            `;
-      }).join('')}
+              <h3 class="game-bab-card-title">${escapeHtml(m.judul)}</h3>
+            </div>
+            <div>
+              <div class="game-bab-meta-line" style="margin-bottom:10px;">
+                <span>🎯 ${challengeTotal} Tantangan</span>
+                ${hasBattleSide
+            ? `<button type="button" class="btn btn-outline btn-xs" style="padding:2px 8px;font-size:11px;font-weight:800;border-radius:999px;background:#fff;" data-open-materi-game="${escapeHtml(m.id)}" data-target-game="battle" title="Mainkan Duel Kuis Bab Ini">⚡ Duel</button>`
+            : `<span>✨ Interaktif</span>`
+          }
+              </div>
+              <div class="game-bab-card-actions">
+                <a href="#materi?id=${encodeURIComponent(m.id)}" class="btn btn-outline btn-sm" style="padding:6px 10px;font-size:12px;background:rgba(255,255,255,0.9);">📖 Materi</a>
+                <button type="button" class="btn-bab-play ${meta.cls}" data-open-materi-game="${escapeHtml(m.id)}" data-target-game="${escapeHtml(primaryGame)}">▶ Mainkan</button>
+              </div>
+            </div>
+          </div>
+        `;
+      };
+
+      const renderSelectedModeCards = (m) => {
+        if (!selectedBabObj || displayedMateri.length !== 1) return '';
+        const availGames = getGamesForMateri(m);
+        const extraModes = availGames.slice(1);
+        const tones = ['tone-gold', 'tone-violet', 'tone-sky'];
+        return extraModes.map((gid, idx) => {
+          const gm = gameObjMap[gid];
+          const gTitle = gm ? `${gm.icon || '🎮'} ${gm.title}` : gid;
+          return `
+            <div class="card card-hover ${tones[idx % tones.length]}" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px;padding:14px;">
+              <div>
+                <div class="game-bab-card-top">
+                  <span class="tag tag-gold">Mode Alternatif • Bab ${escapeHtml(String(m.bab))}</span>
+                </div>
+                <h3 class="game-bab-card-title">${escapeHtml(gTitle)}</h3>
+              </div>
+              <div class="game-bab-card-actions">
+                <button type="button" class="btn btn-primary btn-sm" style="width:100%;" data-open-materi-game="${escapeHtml(m.id)}" data-target-game="${escapeHtml(gid)}">⚡ Mainkan Mode Ini →</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      };
+
+      const scopeTitle = selectedBabObj
+        ? `📌 Fokus: Bab ${escapeHtml(String(selectedBabObj.bab))} (Smt ${getSmtNum(selectedBabObj)})`
+        : state.hubSmtFilter === '1'
+          ? `📘 Kelas ${escapeHtml(activeSec)} • Semester 1 (${displayedMateri.length} Bab)`
+          : state.hubSmtFilter === '2'
+            ? `📙 Kelas ${escapeHtml(activeSec)} • Semester 2 (${displayedMateri.length} Bab)`
+            : `🌈 Semua Materi Kelas ${escapeHtml(activeSec)} (${displayedMateri.length} Bab)`;
+
+      sectionContent = `
+        <div class="game-hub-split">
+          <aside class="game-hub-sidebar no-print" aria-label="Navigasi Semester dan Bab Arena Games">
+            <div class="game-sidebar-head">
+              <strong style="font-size:14px;color:var(--slate-900);">📂 Daftar Bab Kelas ${escapeHtml(activeSec)}</strong>
+              <span class="tag tag-sky" style="font-size:11px;">${classMateri.length} Bab</span>
+            </div>
+
+            <button type="button" id="btn-hub-all-babs" class="game-sidebar-all-btn ${!selectedBabObj && state.hubSmtFilter === 'Semua' ? 'active' : ''}">
+              <span>🌐 Semua Bab (Smt 1 &amp; 2)</span>
+              <span>${classMateri.length}</span>
+            </button>
+
+            <div class="game-acc-item">
+              <button type="button" class="game-acc-trigger ${state.hubAccOpen[1] ? 'is-open' : ''}" data-hub-acc="1" aria-expanded="${state.hubAccOpen[1] ? 'true' : 'false'}">
+                <span>📘 Semester 1 (Ganjil)</span>
+                <span style="display:flex;align-items:center;gap:6px;">
+                  <span class="game-acc-count">${smt1Materi.length} Bab</span>
+                  <span>${state.hubAccOpen[1] ? '▾' : '▸'}</span>
+                </span>
+              </button>
+              ${state.hubAccOpen[1]
+          ? `<div class="game-acc-body">
+                    ${smt1Materi.length ? smt1Materi.map(renderAccBabBtn).join('') : '<small style="color:var(--slate-500);padding:6px;">Belum ada bab.</small>'}
+                  </div>`
+          : ''
+        }
+            </div>
+
+            <div class="game-acc-item" style="margin-bottom:0;">
+              <button type="button" class="game-acc-trigger ${state.hubAccOpen[2] ? 'is-open' : ''}" data-hub-acc="2" aria-expanded="${state.hubAccOpen[2] ? 'true' : 'false'}">
+                <span>📙 Semester 2 (Genap)</span>
+                <span style="display:flex;align-items:center;gap:6px;">
+                  <span class="game-acc-count">${smt2Materi.length} Bab</span>
+                  <span>${state.hubAccOpen[2] ? '▾' : '▸'}</span>
+                </span>
+              </button>
+              ${state.hubAccOpen[2]
+          ? `<div class="game-acc-body">
+                    ${smt2Materi.length ? smt2Materi.map(renderAccBabBtn).join('') : '<small style="color:var(--slate-500);padding:6px;">Belum ada bab.</small>'}
+                  </div>`
+          : ''
+        }
+            </div>
+          </aside>
+
+          <div class="game-hub-right">
+            <div class="game-right-topbar">
+              <strong style="font-size:13.5px;color:var(--slate-900);">${scopeTitle}</strong>
+              <div class="game-smt-pills no-print">
+                <button type="button" class="game-smt-pill ${!selectedBabObj && state.hubSmtFilter === 'Semua' ? 'active' : ''}" data-hub-smt="Semua">Semua (${classMateri.length})</button>
+                <button type="button" class="game-smt-pill ${!selectedBabObj && state.hubSmtFilter === '1' ? 'active' : ''}" data-hub-smt="1">Smt 1 (${smt1Materi.length})</button>
+                <button type="button" class="game-smt-pill ${!selectedBabObj && state.hubSmtFilter === '2' ? 'active' : ''}" data-hub-smt="2">Smt 2 (${smt2Materi.length})</button>
+              </div>
+            </div>
+
+            ${customClassGames.length ? `
+              <div class="game-cards-grid" style="margin-bottom:14px;">
+                ${customClassGames.map((cg) => `
+                  <div class="card card-hover ${escapeHtml(cg.tone || 'tone-violet')}" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px;padding:14px;">
+                    <div>
+                      <div class="game-bab-card-top">
+                        <span class="tag ${escapeHtml(cg.tagCls || 'tag-violet')}">${escapeHtml(cg.elemen || 'Wahana')}</span>
+                        <span class="tag tag-slate">${escapeHtml(cg.jenjangBadge || `Kelas ${activeSec}`)}</span>
+                      </div>
+                      <h3 class="game-bab-card-title">${escapeHtml(cg.icon || '🎮')} ${escapeHtml(cg.title)}</h3>
+                    </div>
+                    <button type="button" class="btn btn-primary btn-sm" data-open-game="${escapeHtml(cg.id)}">▶ Mainkan →</button>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+
+            <div class="game-cards-grid">
+              ${displayedMateri.map((m) => `${renderBabCard(m)}${renderSelectedModeCards(m)}`).join('')}
+            </div>
+          </div>
         </div>
       `;
     } else if (activeSec === 'umum') {
+      const altTones = ['tone-emerald', 'tone-rose', 'tone-sky', 'tone-gold', 'tone-violet', 'tone-teal'];
       sectionContent = gamesList.length === 0
         ? `<div class="callout callout-gold">Belum ada jenis Arena Game yang diaktifkan. Guru dapat mengaktifkan atau menambah jenis permainan di Panel Admin → Arena Games.</div>`
         : `
           <div class="grid grid-3">
             ${gamesList.map((g, idx) => `
-              <div class="card card-hover ${escapeHtml(g.tone || 'tone-emerald')}" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
+              <div class="card card-hover ${escapeHtml(g.tone || altTones[idx % altTones.length])}" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
                 <div>
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
                     <span class="tag ${escapeHtml(g.tagCls || 'tag-emerald')}">${escapeHtml(g.elemen)}</span>
@@ -1156,11 +1287,10 @@ window.BTD_PAGES.games = function renderGames(container, routeParams = {}) {
                     <div class="game-wahana-icon">${escapeHtml(g.icon || '🎮')}</div>
                     <h3 style="margin:0;font-size:17px;">${idx + 1}. ${escapeHtml(g.title)}</h3>
                   </div>
-                  <p style="margin:0;font-size:13.6px;color:var(--slate-700);line-height:1.5;">${escapeHtml(g.shortDesc || '')}</p>
                 </div>
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-top:10px;border-top:1px solid rgba(15,23,42,0.08);">
-                  <small style="font-weight:700;color:var(--slate-700);">${best[g.id] ? `🏆 Rekor Terbaik: ${best[g.id]}` : '✨ Tanpa Login • Audio + Animasi'}</small>
-                  <button type="button" class="btn btn-primary btn-sm" data-open-game="${escapeHtml(g.id)}">Mainkan →</button>
+                  <small style="font-weight:700;color:var(--slate-700);">${best[g.id] ? `🏆 Rekor: ${best[g.id]}` : '✨ Audio + Animasi'}</small>
+                  <button type="button" class="btn btn-primary btn-sm" data-open-game="${escapeHtml(g.id)}">▶ Mainkan →</button>
                 </div>
               </div>
             `).join('')}
@@ -1169,11 +1299,11 @@ window.BTD_PAGES.games = function renderGames(container, routeParams = {}) {
     } else {
       // Tab Cepat: Battle 2 Tim PID
       sectionContent = `
-        <div class="card tone-gold">
-          <span class="tag tag-gold">Mode Papan Interaktif Digital (PID) Kelas</span>
+        <div class="card tone-gold" style="border-top:5px solid #e11d48;background:linear-gradient(145deg,#fff1f2 0%,#fffbeb 55%,#ffffff 100%);">
+          <span class="tag tag-rose">Mode Papan Interaktif Digital (PID) Kelas</span>
           <h3 style="margin:8px 0 6px;">⚡ Siapkan Battle Kuis 2 Tim atau Latihan Solo</h3>
           <p style="margin:0 0 14px;font-size:14px;color:var(--slate-700);">
-            Layar PID akan terbagi dua sisi (Kiri vs Kanan) untuk dua regu siswa di depan kelas. Seluruh 30 Bab Kurikulum Merdeka telah memiliki bank soal HOTS terpisah yang siap dipertandingkan!
+            Layar PID akan terbagi dua sisi (Biru Safa vs Oranye Marwah) untuk dua regu siswa di depan kelas. Seluruh 30 Bab Kurikulum Merdeka telah memiliki bank soal HOTS siap tanding!
           </p>
           <button type="button" class="btn btn-gold" data-open-game="battle" data-open-mode="duel">🚀 Buka Arena Battle 2 Tim Sekarang →</button>
         </div>
@@ -1188,11 +1318,10 @@ window.BTD_PAGES.games = function renderGames(container, routeParams = {}) {
       <div class="game-hub-hero">
         <div class="game-hub-hero-grid">
           <div style="max-width:650px;">
-            <span class="tag tag-gold" style="margin-bottom:8px;">✨ Pembelajaran Mendalam: Berkesadaran • Bermakna • Menggembirakan</span>
-            <h2 style="margin:0 0 6px;font-size:clamp(20px,2.5vw,25px);color:#fff;">Arena Game Edukatif Terorganisir Per Kelas &amp; Materi</h2>
-            <p style="margin:0;font-size:13.8px;color:#d1fae5;line-height:1.55;">
-              Dilengkapi bacaan Arab Qari Mu‘allim faseh, simulasi figur beranimasi, dilema akhlak bercabang, kalkulator faraid, serta battle 2 tim layar penuh PID.
-              (Untuk <strong>Kuis CBT &amp; Tugas Resmi</strong> tetap masuk melalui <strong>Ruang Materi</strong>).
+            <span class="tag tag-gold" style="margin-bottom:8px;">🌈 Pembelajaran Mendalam: Berkesadaran • Bermakna • Menggembirakan</span>
+            <h2 style="margin:0 0 6px;font-size:clamp(20px,2.5vw,25px);color:#fff;">Arena Game Edukatif Warna-Warni Per Kelas &amp; Semester</h2>
+            <p style="margin:0;font-size:13.8px;color:#e0f2fe;line-height:1.55;">
+              Pilih Semester 1 atau Semester 2 pada panel kiri lalu ketuk Bab materi untuk langsung bermain dengan audio Qari, animasi interaktif, dan mode Battle Papan PID!
             </p>
           </div>
           <div style="display:flex;flex-direction:column;gap:10px;align-items:flex-end;">
@@ -1202,14 +1331,14 @@ window.BTD_PAGES.games = function renderGames(container, routeParams = {}) {
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button type="button" class="btn btn-gold btn-sm" data-open-game="battle" data-open-mode="duel">⚡ Battle 2 Tim PID</button>
-              <a href="#materi" class="btn btn-outline btn-sm" style="background:rgba(255,255,255,0.14);color:#fff;border-color:rgba(255,255,255,0.35);">🔐 Ke CBT &amp; Tugas</a>
+              <a href="#materi" class="btn btn-outline btn-sm" style="background:rgba(255,255,255,0.18);color:#fff;border-color:rgba(255,255,255,0.4);">🔐 Ke CBT &amp; Tugas</a>
             </div>
           </div>
         </div>
       </div>
 
-      <div class="tabs no-print" style="margin-bottom:16px;">
-        ${sectionTabs.map((t) => `<button type="button" class="tab-btn ${activeSec === t.id ? 'active' : ''}" data-hub-sec="${t.id}">${escapeHtml(t.label)}</button>`).join('')}
+      <div class="game-sec-tabs no-print">
+        ${sectionTabs.map((t) => `<button type="button" class="game-sec-tab ${activeSec === t.id ? 'active' : ''}" data-hub-sec="${t.id}">${escapeHtml(t.label)}</button>`).join('')}
       </div>
 
       ${sectionContent}
@@ -2253,16 +2382,65 @@ window.BTD_PAGES.games = function renderGames(container, routeParams = {}) {
   }
 
   function bindEvents() {
-    // Hub Class/Section switcher & Bab Materi launcher
+    // Hub Class/Section switcher, Sidebar Semester Accordion & Bab selector
     container.querySelectorAll('[data-hub-sec]').forEach((b) => {
       b.addEventListener('click', () => {
         state.hubSection = b.getAttribute('data-hub-sec') || 'X';
         state.selectedMateriId = '';
+        state.hubSelectedMateriId = '';
+        state.hubSmtFilter = 'Semua';
+        state.hubAccOpen = { 1: true, 2: false };
         if (['X', 'XI', 'XII'].includes(state.hubSection)) {
           state.jenjangFilter = state.hubSection;
         } else {
           state.jenjangFilter = 'Semua';
         }
+        playSfx('tick');
+        render();
+      });
+    });
+
+    const allBabsBtn = document.getElementById('btn-hub-all-babs');
+    if (allBabsBtn) {
+      allBabsBtn.addEventListener('click', () => {
+        state.hubSelectedMateriId = '';
+        state.hubSmtFilter = 'Semua';
+        playSfx('tick');
+        render();
+      });
+    }
+
+    container.querySelectorAll('[data-hub-acc]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const smt = b.getAttribute('data-hub-acc') === '2' ? '2' : '1';
+        const nextOpen = !state.hubAccOpen[smt];
+        state.hubAccOpen[smt] = nextOpen;
+        state.hubSelectedMateriId = '';
+        if (nextOpen) {
+          state.hubSmtFilter = smt;
+        } else if (state.hubSmtFilter === smt) {
+          state.hubSmtFilter = 'Semua';
+        }
+        playSfx('tick');
+        render();
+      });
+    });
+
+    container.querySelectorAll('[data-hub-smt]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const smt = b.getAttribute('data-hub-smt') || 'Semua';
+        state.hubSmtFilter = smt;
+        state.hubSelectedMateriId = '';
+        if (smt === '1' || smt === '2') state.hubAccOpen[smt] = true;
+        playSfx('tick');
+        render();
+      });
+    });
+
+    container.querySelectorAll('[data-hub-bab]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const mId = b.getAttribute('data-hub-bab') || '';
+        state.hubSelectedMateriId = state.hubSelectedMateriId === mId ? '' : mId;
         playSfx('tick');
         render();
       });
@@ -2372,6 +2550,11 @@ window.BTD_PAGES.games = function renderGames(container, routeParams = {}) {
     if (jenjangSel) {
       jenjangSel.addEventListener('change', () => {
         state.jenjangFilter = jenjangSel.value || 'Semua';
+        if (state.activeGame === 'hub' && ['X', 'XI', 'XII'].includes(state.jenjangFilter)) {
+          state.hubSection = state.jenjangFilter;
+          state.hubSelectedMateriId = '';
+          state.hubSmtFilter = 'Semua';
+        }
         state.tjIndex = 0;
         state.tjAnswered = null;
         render();
