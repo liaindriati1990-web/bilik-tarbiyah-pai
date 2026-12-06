@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>E-LKPD Berdiferensiasi PAI-BP — Bilik Tarbiyah Digital</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      line-height: 1.6;
+    }
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: #064e3b;
+      color: #fff;
+      padding: 10px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-gold { background: #d97706; color: #fff; }
+    .btn-outline { background: #fff; border: 1.5px solid #cbd5e1; color: #334155; }
+    .btn-outline.active { background: #ecfdf5; border-color: #059669; color: #064e3b; }
+    .sheet {
+      max-width: 860px;
+      margin: 18px auto 36px;
+      background: #fff;
+      border-radius: 16px;
+      padding: 26px clamp(16px, 3vw, 32px);
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 8px 26px rgba(15, 23, 42, 0.08);
+    }
+    .hdr { border-bottom: 2px solid #064e3b; padding-bottom: 12px; margin-bottom: 16px; }
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: 12px; font-weight: 800; }
+    h1 { margin: 8px 0 4px; font-size: 21px; color: #042f24; }
+    h2 { margin: 18px 0 8px; font-size: 15.5px; color: #064e3b; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .inp, textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1.5px solid #cbd5e1;
+      font-family: inherit;
+      font-size: 13.8px;
+    }
+    .callout {
+      padding: 13px 15px;
+      border-radius: 12px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      margin-bottom: 12px;
+    }
+    .callout.em { background: #ecfdf5; border-color: #a7f3d0; }
+    .callout.gd { background: #fffbeb; border-color: #fde68a; }
+    .callout.rs { background: #fff1f2; border-color: #fecdd3; }
+    .track-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    @media (max-width: 700px) { .grid-3 { grid-template-columns: 1fr; } }
+    @media print {
+      .toolbar { display: none !important; }
+      body { background: #fff; }
+      .sheet { box-shadow: none; margin: 0; border: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <strong id="lkpd-tb">📝 E-LKPD Berdiferensiasi Kurikulum Merdeka</strong>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button type="button" class="btn btn-gold" onclick="window.print()">🖨️ Cetak / Simpan PDF</button>
+    </div>
+  </div>
+  <main class="sheet" id="lkpd-root"></main>
+
+  <script src="../js/config.js?v=20261205h"></script>
+  <script src="../js/seed-data.js?v=20261205h"></script>
+  <script>
+    (function () {
+      const esc = (s) => String(s === null || s === undefined ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      const params = new URLSearchParams(window.location.search);
+      const id = params.get('id') || 'MAT-XI-02';
+      const prefix = (window.BTD_CONFIG && window.BTD_CONFIG.STORAGE_KEY_PREFIX) || 'btd_pai_v2_';
+
+      let materiList = (window.BTD_SEED && Array.isArray(window.BTD_SEED.materi)) ? window.BTD_SEED.materi.slice() : [];
+      try {
+        const raw = localStorage.getItem(prefix + 'state');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.materi) && parsed.materi.length) materiList = parsed.materi;
+        }
+      } catch (_) {}
+
+      const seedFallback = ((window.BTD_SEED && window.BTD_SEED.materi) || []).find((x) => x.id === id) || {};
+      const m = Object.assign({}, seedFallback, materiList.find((x) => x.id === id) || {});
+      const root = document.getElementById('lkpd-root');
+      if (!m || !m.judul) {
+        root.innerHTML = '<h2>E-LKPD tidak ditemukan</h2>';
+        return;
+      }
+
+      document.title = `E-LKPD Kelas ${m.jenjang} Bab ${m.bab} — ${m.judul}`;
+      document.getElementById('lkpd-tb').textContent = `📝 E-LKPD Kelas ${m.jenjang} Bab ${m.bab}`;
+
+      const diff = m.berdiferensiasi || {
+        kesiapan: 'Jawab pertanyaan pemantik secara jujur.',
+        visual: 'Buat peta konsep / infografis materi bab ini.',
+        auditori: 'Presentasi lisan / podcast mini hasil analisis.',
+        kinestetik: 'Simulasi praktik atau proyek kebaikan di lingkungan sekolah.',
+        produk: 'Pilih salah satu bentuk karya di atas dan unggah di tab Evaluasi & E-LKPD.'
+      };
+      const dalil = m.dalilUtama || {};
+      let activeTrack = 'visual';
+      const draftKey = 'btd_lkpd_draft_' + id;
+      let draft = {};
+      try { draft = JSON.parse(localStorage.getItem(draftKey) || '{}') || {}; } catch (_) {}
+
+      function saveDraft(field, val) {
+        draft[field] = val;
+        try { localStorage.setItem(draftKey, JSON.stringify(draft)); } catch (_) {}
+      }
+
+      function renderSheet() {
+        const trackDesc = activeTrack === 'visual' ? diff.visual : activeTrack === 'auditori' ? diff.auditori : diff.kinestetik;
+        const trackTitle = activeTrack === 'visual' ? '🎨 Jalur Tugas Visual' : activeTrack === 'auditori' ? '🎧 Jalur Tugas Auditori' : '🛠️ Jalur Tugas Kinestetik / Aksi';
+        root.innerHTML = `
+          <div class="hdr">
+            <span class="badge">E-LKPD BERDIFERENSIASI • KELAS ${esc(m.jenjang)} BAB ${esc(m.bab)}</span>
+            <h1>${esc(m.judul)}</h1>
+            <small style="color:#475569;">Elemen: <strong>${esc(m.elemen)}</strong> • Tujuan: ${esc(m.ringkasan)}</small>
+          </div>
+
+          <div class="grid-3" style="margin-bottom:14px;">
+            <div><label style="font-size:12px;font-weight:700;">Nama Siswa</label><input class="inp" data-lk="nama" value="${esc(draft.nama || '')}" placeholder="Nama lengkap..." /></div>
+            <div><label style="font-size:12px;font-weight:700;">Kelas</label><input class="inp" data-lk="kelas" value="${esc(draft.kelas || '')}" placeholder="Contoh: ${esc(m.jenjang)} M1" /></div>
+            <div><label style="font-size:12px;font-weight:700;">Tanggal</label><input class="inp" data-lk="tgl" value="${esc(draft.tgl || '')}" placeholder="Hari / Tanggal..." /></div>
+          </div>
+
+          <h2>A. Orientasi Dalil &amp; Pemantik Awal</h2>
+          <div class="callout em">
+            ${dalil.arab ? `<div style="font-family:'Amiri',serif;font-size:22px;direction:rtl;text-align:right;margin-bottom:6px;">${esc(dalil.arab)}</div><small><strong>${esc(dalil.sumber)}:</strong> ${esc(dalil.arti)}</small><hr style="border:none;border-top:1px dashed #6ee7b7;margin:8px 0;"/>` : ''}
+            <strong>Pertanyaan Pemantik:</strong>
+            <div style="white-space:pre-line;font-size:13.5px;margin-top:4px;">${esc(m.pemantik)}</div>
+          </div>
+
+          <h2>B. Pilihan Jalur Aktivitas Berdiferensiasi (Pilih 1 Sesuai Minatmu)</h2>
+          <div class="track-tabs">
+            <button type="button" class="btn btn-outline ${activeTrack === 'visual' ? 'active' : ''}" data-trk="visual">🎨 Jalur Visual</button>
+            <button type="button" class="btn btn-outline ${activeTrack === 'auditori' ? 'active' : ''}" data-trk="auditori">🎧 Jalur Auditori</button>
+            <button type="button" class="btn btn-outline ${activeTrack === 'kinestetik' ? 'active' : ''}" data-trk="kinestetik">🛠️ Jalur Kinestetik</button>
+          </div>
+          <div class="callout gd">
+            <strong>${trackTitle}:</strong>
+            <p style="margin:6px 0 4px;">${esc(trackDesc)}</p>
+            <small><strong>Target Produk:</strong> ${esc(diff.produk)}</small>
+          </div>
+
+          <h2>C. Lembar Analisis Studi Kasus Ruang Kritis (HOTS)</h2>
+          <div class="callout">${esc(m.studiKasus)}</div>
+          <textarea rows="4" data-lk="jawabHots" placeholder="Tuliskan analisis HOTS-mu: (1) Akar masalah, (2) Dalil/prinsip syariat, (3) Solusi berkeadilan...">${esc(draft.jawabHots || '')}</textarea>
+
+          <h2>D. Refleksi Nilai Kurikulum Berbasis Cinta (KBC)</h2>
+          <div class="callout rs">
+            <strong>❤️ Keterkaitan KBC:</strong> ${esc(m.nilaiKbc)}
+          </div>
+          <textarea rows="3" data-lk="refleksiKbc" placeholder="Komitmen aksi nyata kasih sayang & perbaikan diriku pekan ini...">${esc(draft.refleksiKbc || '')}</textarea>
+          <p style="font-size:12.5px;color:#64748b;margin-top:10px;">💡 Catatan di lembar ini tersimpan otomatis di browser untuk dicetak ke PDF, atau salin hasil analisismu ke tab <strong>Ruang Kritis &amp; Upload Tugas</strong>.</p>
+        `;
+        root.querySelectorAll('[data-trk]').forEach((b) => {
+          b.addEventListener('click', () => { activeTrack = b.getAttribute('data-trk'); renderSheet(); });
+        });
+        root.querySelectorAll('[data-lk]').forEach((el) => {
+          el.addEventListener('input', () => saveDraft(el.getAttribute('data-lk'), el.value));
+        });
+      }
+      renderSheet();
+    })();
+  </script>
+</body>
+</html>

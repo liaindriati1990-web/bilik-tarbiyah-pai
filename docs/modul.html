@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Modul Ajar Kurikulum Merdeka PAI-BP — Bilik Tarbiyah Digital</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      line-height: 1.65;
+    }
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: #064e3b;
+      color: #fff;
+      padding: 10px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-gold { background: #d97706; color: #fff; }
+    .btn-light { background: rgba(255,255,255,0.16); color: #fff; border: 1px solid rgba(255,255,255,0.3); }
+    .page {
+      max-width: 880px;
+      margin: 18px auto 36px;
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 28px clamp(18px, 3vw, 34px);
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.08);
+      border: 1px solid #e2e8f0;
+    }
+    .kop {
+      border-bottom: 3px double #064e3b;
+      padding-bottom: 12px;
+      margin-bottom: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      background: #ecfdf5;
+      color: #065f46;
+      border: 1px solid #a7f3d0;
+    }
+    h1 { margin: 8px 0 4px; font-size: 22px; color: #042f24; }
+    h2 { margin: 20px 0 8px; font-size: 16px; color: #064e3b; border-left: 4px solid #d97706; padding-left: 10px; }
+    table { width: 100%; border-collapse: collapse; margin: 10px 0 16px; font-size: 13.8px; }
+    th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; vertical-align: top; }
+    th { background: #f8fafc; width: 220px; color: #334155; }
+    .arab-box {
+      padding: 16px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #ecfdf5 0%, #fffbeb 100%);
+      border: 1px solid #a7f3d0;
+      margin: 10px 0 14px;
+    }
+    .arab { font-family: 'Amiri', serif; font-size: 26px; line-height: 1.9; direction: rtl; text-align: right; color: #042f24; }
+    .diff-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 10px 0; }
+    .card-sm { padding: 12px; border-radius: 10px; border: 1px solid #cbd5e1; background: #f8fafc; font-size: 13.5px; }
+    .card-sm.em { background: #ecfdf5; border-color: #a7f3d0; }
+    .card-sm.gd { background: #fffbeb; border-color: #fde68a; }
+    .card-sm.rs { background: #fff1f2; border-color: #fecdd3; }
+    @media (max-width: 700px) { .diff-grid { grid-template-columns: 1fr; } }
+    @media print {
+      .toolbar { display: none !important; }
+      body { background: #fff; }
+      .page { box-shadow: none; margin: 0; border: none; padding: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <strong id="tb-title">📄 Preview Modul Ajar Kurikulum Merdeka PAI-BP</strong>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button type="button" class="btn btn-gold" onclick="window.print()">🖨️ Cetak / Download PDF</button>
+    </div>
+  </div>
+  <main class="page" id="modul-root"></main>
+
+  <script src="../js/config.js?v=20261205h"></script>
+  <script src="../js/seed-data.js?v=20261205h"></script>
+  <script>
+    (function () {
+      const esc = (s) => String(s === null || s === undefined ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      const params = new URLSearchParams(window.location.search);
+      const id = params.get('id') || 'MAT-XI-04';
+      const prefix = (window.BTD_CONFIG && window.BTD_CONFIG.STORAGE_KEY_PREFIX) || 'btd_pai_v2_';
+
+      let materiList = (window.BTD_SEED && Array.isArray(window.BTD_SEED.materi)) ? window.BTD_SEED.materi.slice() : [];
+      let cfg = (window.BTD_SEED && window.BTD_SEED.pengaturan) || {};
+      try {
+        const raw = localStorage.getItem(prefix + 'state');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.materi) && parsed.materi.length) materiList = parsed.materi;
+          if (parsed && parsed.pengaturan) cfg = Object.assign({}, cfg, parsed.pengaturan);
+        }
+      } catch (_) {}
+
+      const seedFallback = ((window.BTD_SEED && window.BTD_SEED.materi) || []).find((x) => x.id === id) || {};
+      const m = Object.assign({}, seedFallback, materiList.find((x) => x.id === id) || {});
+      const root = document.getElementById('modul-root');
+      if (!m || !m.judul) {
+        root.innerHTML = '<h2>Modul ajar tidak ditemukan</h2><p>ID materi belum valid.</p>';
+        return;
+      }
+
+      document.title = `Modul Ajar PAI Kelas ${m.jenjang} Bab ${m.bab} — ${m.judul}`;
+      document.getElementById('tb-title').textContent = `📄 Modul Ajar Kelas ${m.jenjang} Bab ${m.bab}`;
+
+      const diff = m.berdiferensiasi || {
+        kesiapan: 'Asesmen awal & pertanyaan pemantik.',
+        visual: 'Peta konsep / infografis materi.',
+        auditori: 'Diskusi dalil & studi kasus kelas.',
+        kinestetik: 'Simulasi praktik & aksi nyata.',
+        produk: 'Karya kreatif sesuai minat peserta didik.'
+      };
+      const dalil = m.dalilUtama || {};
+      const pokok = Array.isArray(m.materiPokok) && m.materiPokok.length ? m.materiPokok : [m.ringkasan];
+      const dna = Array.isArray(m.dnaPoin) ? m.dnaPoin : [];
+
+      root.innerHTML = `
+        <div class="kop">
+          <div>
+            <span class="badge">MODUL AJAR KURIKULUM MERDEKA • DEEP LEARNING &amp; KBC</span>
+            <h1>Bab ${esc(m.bab)}: ${esc(m.judul)}</h1>
+            <small style="color:#475569;">${esc(cfg.schoolName || 'SMAN 20 Tebo')} • ${esc(cfg.academicYear || 'TA 2026/2027')}</small>
+          </div>
+          <div style="text-align:right;font-size:13px;color:#334155;">
+            <div><strong>Kelas / Fase:</strong> ${esc(m.jenjang)} / Fase ${m.jenjang === 'X' ? 'E' : 'F'}</div>
+            <div><strong>Semester:</strong> ${esc(m.semester === '2' ? '2 (Genap)' : '1 (Ganjil)')}</div>
+            <div><strong>Elemen:</strong> ${esc(m.elemen)}</div>
+          </div>
+        </div>
+
+        <h2>1. Informasi Umum &amp; Capaian Tujuan Pembelajaran</h2>
+        <table>
+          <tr><th>Penyusun / Pengampu</th><td>${esc(cfg.teacherName || 'Guru PAI & Budi Pekerti')} — ${esc(cfg.schoolName || 'SMAN 20 Tebo')}</td></tr>
+          <tr><th>Alokasi Waktu</th><td>2–3 Pekan Pertemuan (3 × 45 Menit / Pekan)</td></tr>
+          <tr><th>Tujuan Pembelajaran</th><td>${esc(m.ringkasan)}</td></tr>
+          <tr><th>Dimensi Karakter &amp; DNA</th><td>${dna.map((d) => `✓ ${esc(d)}`).join(' • ')}</td></tr>
+          <tr><th>Pendekatan Pembelajaran</th><td>Pembelajaran Mendalam (<em>Berkesadaran, Bermakna, Menggembirakan</em>), Berdiferensiasi, &amp; Kurikulum Berbasis Cinta (KBC)</td></tr>
+        </table>
+
+        <h2>2. Landasan Dalil Naqli &amp; Uraian Materi Pokok (Buku Paket Kurikulum Merdeka)</h2>
+        ${dalil.arab ? `
+          <div class="arab-box">
+            <div class="arab">${esc(dalil.arab)}</div>
+            <div style="margin-top:6px;font-style:italic;color:#065f46;font-size:13.5px;">${esc(dalil.latin)}</div>
+            <div style="margin-top:6px;font-size:13.8px;"><strong>${esc(dalil.sumber)}:</strong> "${esc(dalil.arti)}"</div>
+          </div>
+        ` : ''}
+        <ol style="margin:8px 0 14px;padding-left:20px;">
+          ${pokok.map((p) => `<li style="margin-bottom:6px;">${esc(p)}</li>`).join('')}
+        </ol>
+
+        <h2>3. Strategi Pembelajaran Berdiferensiasi</h2>
+        <div class="card-sm gd" style="margin-bottom:10px;">
+          <strong>🔎 Diferensiasi Kesiapan Belajar (Diagnostik Awal):</strong> ${esc(diff.kesiapan)}
+        </div>
+        <div class="diff-grid">
+          <div class="card-sm em"><strong>🎨 Jalur Visual</strong><p style="margin:6px 0 0;">${esc(diff.visual)}</p></div>
+          <div class="card-sm gd"><strong>🎧 Jalur Auditori</strong><p style="margin:6px 0 0;">${esc(diff.auditori)}</p></div>
+          <div class="card-sm rs"><strong>🛠️ Jalur Kinestetik</strong><p style="margin:6px 0 0;">${esc(diff.kinestetik)}</p></div>
+        </div>
+        <div class="card-sm" style="margin-top:8px;"><strong>📦 Diferensiasi Produk Asesmen:</strong> ${esc(diff.produk)}</div>
+
+        <h2>4. Skenario Pembelajaran Mendalam (Deep Learning)</h2>
+        <table>
+          <tr><th>Apersepsi (Berkesadaran)</th><td>${esc(m.apersepsi)}<br/><strong>Pemantik:</strong> ${esc(m.pemantik)}</td></tr>
+          <tr><th>Eksplorasi (Menggembirakan)</th><td>Menyimak slide presentasi, eksplorasi audio-tajwid, serta bermain simulasi interaktif bab di menu <strong>Arena Game</strong>.</td></tr>
+          <tr><th>Ruang Kritis (HOTS &amp; Bermakna)</th><td>${esc(m.studiKasus)}</td></tr>
+          <tr><th>Keterkaitan Kurikulum Berbasis Cinta (KBC)</th><td><strong>${esc(m.nilaiKbc)}</strong></td></tr>
+        </table>
+      `;
+    })();
+  </script>
+</body>
+</html>
